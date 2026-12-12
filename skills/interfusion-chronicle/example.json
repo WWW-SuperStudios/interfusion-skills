@@ -1,0 +1,4 @@
+{
+  "signals":{"cores":6,"idle":0.45,"available_mb":5000,"total_mb":12000,"pressure":false},
+  "runs":[{"cpu":0.4,"mb":220},{"cpu":0.5,"mb":280},{"cpu":0.6,"mb":300},{"cpu":0.6,"mb":290},{"cpu":1.4,"mb":800}]
+}

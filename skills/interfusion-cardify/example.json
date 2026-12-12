@@ -1,0 +1,4 @@
+[
+  {"question":"Where should readers start?","detail":"The journal has 24 entries. A new reader can begin with the latest story or browse the entire collection.","choices":["Open archive","Latest story"]},
+  {"question":"How should the story end?","detail":"There’s a related field note from the same coast. Give readers a direct route to it or return to the index.","choices":["Back to index","Related story"]}
+]

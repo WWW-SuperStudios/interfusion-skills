@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>@NAME@ · Offline review</title>
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}
+body{margin:auto;background:radial-gradient(ellipse at top,#242019,transparent 60%),#10100f;color:#faf7ee;font:16px/1.55 system-ui;max-width:1120px;padding:0 5%;min-height:100svh;overflow-wrap:anywhere}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,footer{padding:20px 0}
+header,small,output,button,a,label{font:14px/1.5 ui-monospace,monospace;color:#edcd8e}
+header{border-bottom:1px solid #38352f;letter-spacing:1px}
+main{margin:clamp(22px,9vh,110px) auto 0;max-width:620px}
+article{background:linear-gradient(135deg,#262522,#1b1b1a);border:1px solid #514839;border-radius:24px;padding:clamp(20px,4vw,48px);box-shadow:0 9px 0 -4px #38332b,0 18px 0 -9px #272521,0 32px 64px #0005;touch-action:pan-y}
+h1{font:500 clamp(28px,4vw,46px)/1.1 system-ui;letter-spacing:-.04em;margin:22px 0 14px}
+p{color:#d1cdc5;margin:0 0 32px;white-space:pre-line}
+button,input{border:1px solid #686051;background:#191918;color:#faf7ee;border-radius:13px;min-height:46px;padding:10px 15px;cursor:pointer;max-width:100%}
+button:hover{border-color:#fff}
+:focus-visible{outline:3px solid #ffdb80;outline-offset:3px}
+nav{align-items:stretch}nav button{flex:1;min-width:0}
+#yes{background:#f2d399;color:#211906;font-weight:bold}
+small{color:#c6beb1}
+figure{position:relative;margin:0;align-self:center}
+img{display:block;width:100%;border-radius:14px}
+b{position:absolute;transform:translate(0,-100%);background:#ffcd64;color:#171717;border:3px solid #181815;padding:4px 12px;border-radius:50% 50% 50% 0;box-shadow:0 0 0 2px white}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#events{max-height:48vh;overflow:auto}
+@media(min-width:800px){main:has(figure:not([hidden])){max-width:none;display:grid;grid-template-columns:1.15fr 1fr;gap:24px}main:has(figure) article{padding:28px}}
+@media(max-width:799px){nav button{font-size:13px;padding:8px 5px}figure{margin-bottom:18px}main:has(figure){margin-top:16px}header,footer{padding:12px 0}h1{margin-top:10px}p{margin-bottom:16px}}
+@media(prefers-reduced-motion:no-preference){article.fresh{animation:enter .23s ease-out}@keyframes enter{from{opacity:.3;transform:translateY(9px)}}}
+</style>
+<header>✧ @NAME@ <button id="mode" aria-pressed="false">Developer</button></header>
+<main>@PHOTO@
+<section><article aria-live="polite">
+<output></output><h1></h1><p></p>
+<nav><button id="no"></button><button id="yes"></button></nav>
+</article>
+<footer><small></small><button id="undo" hidden>Undo</button></footer></section>
+</main>
+<section id="dev" hidden><pre id="meta"></pre><details><summary>Inspect</summary>
+<label>Filter events <input type="search"></label><div id="events"></div></details></section>
+<noscript>Enable JavaScript to review offline.</noscript>
+<script>
+'use strict'
+const cards=@DATA@, key='review-@KEY@', $=s=>document.querySelector(s)
+const log=[], trace=crypto.randomUUID(), article=$('article')
+let dropped=0, state=[], warning='', startX=null, seq=0, broken=false
+function dispatch(action,choice=null){
+  const start=performance.now(), before=state.length
+  let error=null
+  if(broken&&action==='answer')return
+  if(action==='load'){
+    try{
+      const saved=JSON.parse(localStorage.getItem(key)??'[]')
+      if(!Array.isArray(saved)||saved.length>cards.length||!saved.every(x=>x===0||x===1))throw Error()
+      state=saved
+    }catch{error=warning='Saved answers unavailable. Starting fresh.'}
+  }else if(action==='answer'||action==='undo'){
+    if(action==='undo')state.pop()
+    else if(state.length<cards.length)state.push(choice)
+    try{localStorage.setItem(key,JSON.stringify(state)); warning=''}
+    catch{error=warning='Storage blocked. Answers last this session.'}
+  }else if(action==='image-error'){
+    broken=true
+    error=warning='Image unavailable. Rebuild with a valid PNG.'
+  }
+  const event={version:1,trace,id:++seq,at:new Date().toISOString(),source:'@NAME@',target:'local review',
+    action,before,choice,after:state.length,error,cost:0,retries:0,ms:performance.now()-start}
+  log.push(event)
+  if(log.length>100){log.shift();dropped++}
+  render(event)
+}
+function render(e){
+  const i=e.after, card=cards[i]
+  $('output').textContent=card?(card.pin?'PIN 01 · ':'')+'DECISION '+(i+1)+' / '+cards.length:'REVIEW COMPLETE'
+  $('h1').textContent=card?.question??'Your choices'
+  $('p').textContent=card?.detail??state.map((x,k)=>(k+1)+'. '+cards[k].choices[x]).join('\n')
+  $('nav').hidden=!card||broken
+  if(card){
+    $('#no').textContent='← '+card.choices[0]
+    $('#yes').textContent=card.choices[1]+' →'
+    if(card.pin){$('b').style.left=card.pin[0]+'%';$('b').style.top=card.pin[1]+'%'}
+  }
+  if($('figure'))$('figure').hidden=!card||broken
+  $('#undo').hidden=!i
+  $('small').textContent=warning||(i?'Saved locally':'Swipe or use ← →')
+  if(!card&&e.action==='answer')$('#undo').focus()
+  if(e.action==='undo')$('#yes').focus()
+  if(!document.hidden&&article.getBoundingClientRect().top<innerHeight){article.classList.remove('fresh');requestAnimationFrame(()=>article.classList.add('fresh'))}
+  inspect()
+}
+function inspect(){
+  if($('#dev').hidden)return
+  const e=log.at(-1)
+  $('#meta').textContent=e.trace+' · '+e.action+' #'+e.id+' · '+e.ms.toFixed(2)+' ms · $0 · '+e.after+' answered · '+dropped+' older events'
+  if(!$('details').open)return
+  const rows=$('#events')
+  rows.replaceChildren()
+  for(const event of log.slice().reverse()){
+    const raw=JSON.stringify(event,null,2)
+    if(!raw.toLowerCase().includes($('input').value.toLowerCase()))continue
+    const link=document.createElement('a'), pre=document.createElement('pre')
+    pre.id='event-'+event.trace+'-'+event.id
+    link.href='#'+pre.id;link.textContent='#'+event.id
+    pre.textContent=raw
+    rows.append(link,pre)
+  }
+}
+$('#mode').onclick=()=>{
+  const hidden=$('#dev').hidden=!$('#dev').hidden
+  $('#mode').textContent=hidden?'Developer':'Simple'
+  $('#mode').setAttribute('aria-pressed',String(!hidden))
+  inspect()
+}
+$('input').oninput=inspect
+$('details').ontoggle=inspect
+$('#undo').onclick=()=>dispatch('undo')
+$('#no').onclick=()=>dispatch('answer',0)
+$('#yes').onclick=()=>dispatch('answer',1)
+document.addEventListener('keydown',e=>{
+  if(e.repeat||e.altKey||e.metaKey||e.ctrlKey||e.target.matches('input,summary'))return
+  if(['ArrowLeft','ArrowRight','1','2'].includes(e.key)&&cards[state.length]){
+    e.preventDefault();dispatch('answer',Number(['ArrowRight','2'].includes(e.key)))
+  }else if(e.key==='z'&&state.length)dispatch('undo')
+})
+article.onpointerdown=e=>{if(e.isPrimary&&!e.target.closest('button'))startX=e.clientX}
+article.onpointercancel=()=>{startX=null}
+article.onpointerup=e=>{
+  if(startX!==null&&Math.abs(e.clientX-startX)>55&&cards[state.length])dispatch('answer',Number(e.clientX>startX))
+  startX=null
+}
+dispatch('load')
+if($('img'))$('img').decode().catch(()=>dispatch('image-error'))
+</script></html>
